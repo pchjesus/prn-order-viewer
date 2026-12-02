@@ -14,6 +14,14 @@
  const option=(label,value)=>new Option(String(label),String(value));
  const by=(id)=>$(id).value;
  const protect=()=>{if(busy)throw Error("이전 근무표 저장 작업을 기다려 주세요.");};
+ const daysInMonth=(y,m)=>new Date(y,m,0).getDate();
+ function missingDaysOf(record){
+   const total=daysInMonth(record.year,record.month);
+   const present=new Set(Object.keys(record.shifts||{}).map(Number));
+   const missing=[];
+   for(let d=1;d<=total;d++)if(!present.has(d))missing.push(d);
+   return {total,presentCount:present.size,missing};
+ }
  function clearDraft(){
    generation++;workbook=null;candidate=null;filename="";
    $("teachingRosterFile").value="";$("teachingRosterSheet").replaceChildren();
@@ -40,20 +48,33 @@
  }
  function preview(record){
    const area=$("teachingRosterPreview");area.replaceChildren();
-   const label=document.createElement("p");
-   label.textContent=record.year+"년 "+record.month+"월 · "+record.all.length+"명 · "+Object.keys(record.shifts).length+"개 날짜 · 시트 "+record.sheetName;
-   area.appendChild(label);
-   const warnings=document.createElement("ul");
-   for(const w of record.warnings){const li=document.createElement("li");li.textContent=w.message;warnings.appendChild(li);}
+   const dayInfo=missingDaysOf(record);
+   const summary=document.createElement("div");summary.className="roster-preview-summary";
+   summary.textContent=record.year+"년 "+record.month+"월 · "+record.all.length+"명 · "+dayInfo.presentCount+"/"+dayInfo.total+"일 읽힘 · 시트 "+record.sheetName+" · 경고 "+(record.warnings||[]).length+"건";
+   area.appendChild(summary);
+
+   if(dayInfo.missing.length){
+     const missBox=document.createElement("p");missBox.className="roster-preview-warn";
+     const sample=dayInfo.missing.length>12
+       ? dayInfo.missing.slice(0,12).join(", ")+"일 외 "+(dayInfo.missing.length-12)+"일"
+       : dayInfo.missing.join(", ")+"일";
+     missBox.textContent="부분 근무표 주의: 누락된 날짜 "+dayInfo.missing.length+"일 ("+sample+")";
+     area.appendChild(missBox);
+   }
+   const visibleWarnings=(record.warnings||[]).filter(w=>!/Charge|저연차|중간년차|선임 그룹/.test(String(w.message||"")));
+   const warnings=document.createElement("ul");warnings.className="roster-warning-list";
+   for(const w of visibleWarnings){const li=document.createElement("li");li.textContent=w.message;warnings.appendChild(li);}
    if(warnings.children.length)area.appendChild(warnings);
+
    const date=by("micuRosterDate"),duty=by("micuRosterDuty");
    const people=M.onDuty(record,date,duty);
-   const detail=document.createElement("p");
-   detail.textContent="현재 선택 날짜 "+date+" / "+duty+" · 근무 인원 "+people.length+"명";
+   const detail=document.createElement("p");detail.className="roster-preview-sub";
+   detail.textContent="선택 날짜 "+date+" / "+duty+" 근무 · "+people.length+"명 (검증되지 않은 직책·연차 분류는 표시하지 않음)";
    area.appendChild(detail);
-   const list=document.createElement("ul");
-   for(const p of people){const li=document.createElement("li");li.textContent=p.name+" · "+p.group;list.appendChild(li);}
-   if(!people.length){const li=document.createElement("li");li.textContent="해당 날짜/듀티 자료 없음 · 다른 날짜를 선택해 확인";list.appendChild(li);}
+   const list=document.createElement("ul");list.className="roster-name-chips";
+   // v0.6.1 A1: hide unverified Charge/seniority guesses in PRN teaching UI; show names & duty only.
+   for(const p of people){const li=document.createElement("li");li.textContent=p.name+" ("+duty+")";list.appendChild(li);}
+   if(!people.length){const li=document.createElement("li");li.className="is-empty";li.textContent="해당 날짜/근무조 자료 없음 · 다른 날짜를 선택해 확인";list.appendChild(li);}
    area.appendChild(list);
  }
  function markDirty(){
@@ -86,9 +107,10 @@
    const parent=$("teachingRosterList");parent.replaceChildren();
    if(!rows.length){parent.textContent="저장된 교육용 근무표가 없습니다.";return;}
    for(const record of rows){
-     const row=document.createElement("div");row.className="teaching-roster-entry";row.dataset.rosterId=record.id;
+     const row=document.createElement("div");row.className="teaching-roster-entry"+(id===record.id?" is-active-roster":"");row.dataset.rosterId=record.id;
+     const dayInfo=missingDaysOf(record);
      const summary=document.createElement("div");summary.className="teaching-roster-entry-title";
-     summary.textContent=record.year+"년 "+record.month+"월 · "+record.fileName+(id===record.id?" · 사용 중":"");
+     summary.textContent=record.year+"년 "+record.month+"월 · "+record.fileName+" ("+record.all.length+"명, "+dayInfo.presentCount+"/"+dayInfo.total+"일)"+(id===record.id?" · 사용 중":"");
      row.appendChild(summary);
      const actions=document.createElement("div");actions.className="teaching-roster-entry-actions";
      const use=document.createElement("button");use.type="button";use.textContent=id===record.id?"사용 중":"사용";use.disabled=id===record.id;
@@ -100,7 +122,7 @@
      const del=document.createElement("button");del.type="button";del.textContent="삭제";
      del.onclick=async()=>{
        if(busy)return;
-       if(!window.confirm(record.year+"년 "+record.month+"월 근무표를 삭제할까요? 사용 중인 경우 활성 상태가 해제됩니다."))return;
+       if(!window.confirm(record.year+"년 "+record.month+"월 근무표("+record.fileName+")를 삭제할까요? 사용 중인 경우 활성 상태가 해제됩니다."))return;
        busy=true;
        try{await S.remove(record.id,record.revision);message("교육용 근무표가 삭제됐습니다.");await savedList();await showActive();}
        catch(e){message("삭제 중단: "+e.message)}finally{busy=false}
@@ -117,7 +139,7 @@
      ||newest.id!==candidate.id||newest.sheetName!==candidate.sheetName)
       throw Error("근무표 해석 조건이 달라졌습니다. 다시 미리보기를 확인하세요.");
    const old=(await S.list()).find(r=>r.id===newest.id),expected=old?.revision??null;
-   if(old&&!window.confirm(newest.year+"년 "+newest.month+"월 근무표를 교체할까요? 기존 근무표 내용이 바뀝니다."))return;
+   if(old&&!window.confirm(newest.year+"년 "+newest.month+"월 근무표(기존 "+old.fileName+")를 교체할까요? 기존 근무표 내용이 바뀝니다."))return;
    busy=true;
    try{
      await S.save(newest,expected);
@@ -133,13 +155,20 @@
    const container=$("teachingRosterOnDuty");container.replaceChildren();
    if(!row){container.textContent="사용 중인 PRN 교육용 근무표가 없습니다.";return;}
    const date=by("micuRosterDate"),duty=by("micuRosterDuty");
+   const dateYm=/^\d{4}-\d{2}/.test(date)?date.slice(0,7):"";
+   const head=document.createElement("p");head.className="roster-active-head";
    const people=M.onDuty(row,date,duty);
-   const head=document.createElement("p");
    head.textContent="활성 "+row.year+"년 "+row.month+"월 · "+date+" "+duty+" · "+people.length+"명 · 모의 로그인과 무관";
    container.appendChild(head);
-   const ul=document.createElement("ul");
-   for(const p of people){const li=document.createElement("li");li.textContent=p.name+" · "+p.group;ul.appendChild(li);}
-   if(!people.length){const li=document.createElement("li");li.textContent="이 날짜·근무조의 인원 정보가 없습니다.";ul.appendChild(li);}
+   if(dateYm&&dateYm!==row.id){
+     const mismatch=document.createElement("p");mismatch.className="roster-month-mismatch";
+     mismatch.textContent="월 불일치 · 자동 전환 없음: 현재 활성 근무표는 "+row.year+"년 "+row.month+"월이지만 조회 날짜는 "+date+"입니다.";
+     container.appendChild(mismatch);
+   }
+   const ul=document.createElement("ul");ul.className="roster-name-chips";
+   // v0.6.1 A1: do not show unverified Charge/seniority labels.
+   for(const p of people){const li=document.createElement("li");li.textContent=p.name+" ("+duty+")";ul.appendChild(li);}
+   if(!people.length){const li=document.createElement("li");li.className="is-empty";li.textContent="이 날짜·근무조의 인원 정보가 없습니다.";ul.appendChild(li);}
    container.appendChild(ul);
  }
  const guarded=fn=>async()=>{try{await fn()}catch(e){message("근무표 처리 오류: "+e.message)}};

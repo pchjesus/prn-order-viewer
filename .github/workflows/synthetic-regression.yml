@@ -56,3 +56,4 @@ jobs:
         run: |
           python tests/browser_smoke.py
           python tests/v0.6.0-browser.py
+          python tests/v0.7.0-browser.py

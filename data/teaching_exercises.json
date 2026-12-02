@@ -1,0 +1,106 @@
+[
+  {
+    "scenario_id": "EDU-PRN-001",
+    "patient_id": "DEMO-P001",
+    "level": "기본",
+    "title": "정규·PRN 구분, 명시/미기재 및 주치의·작성자 구별",
+    "target_order_ids": ["SIM-ORD-000001", "SIM-ORD-000003", "SIM-ORD-000004", "SIM-ORD-000006"],
+    "learning_objective": "같은 성분이라도 정규 처방과 PRN 처방이 별도 ID로 관리됨을 확인하고, 명시된 항목과 미기재 항목, 환자 주치의와 개별 처방 작성자를 구별한다.",
+    "scoring_rule_type": "explicit_fact_check_only",
+    "tasks": [
+      {
+        "id": "T1-1",
+        "prompt": "전체 약물 탭에서 아세트아미노펜 처방 2건(SIM-ORD-000001, SIM-ORD-000004)을 찾아 유형(PRN vs 정규) 차이를 확인하세요.",
+        "evidence": "SIM-ORD-000001은 PRN(통증 시 6시간 간격), SIM-ORD-000004는 정규(1일 2회)로 별도 처방 ID가 부여되어 있습니다.",
+        "target_order_id": "SIM-ORD-000001"
+      },
+      {
+        "id": "T1-2",
+        "prompt": "PRN 약물 탭에서 SIM-ORD-000001 상세를 열어 'PRN 투여 조건'과 '최대량·횟수 지시'가 어떻게 표시되는지 확인하세요.",
+        "evidence": "기존 시드 처방에는 별도 PRN 투여 조건과 최대 지시가 입력되지 않아 '미기재 · 미검증'으로 표시됩니다. 미기재 값을 임의로 추정하지 않습니다.",
+        "target_order_id": "SIM-ORD-000001"
+      },
+      {
+        "id": "T1-3",
+        "prompt": "보류(SIM-ORD-000003) 및 중지(SIM-ORD-000006) PRN 처방의 처방 작성자와 환자 주치의(서지훈 MD)가 같은지 비교하세요.",
+        "evidence": "환자 주치의는 서지훈 MD이지만, SIM-ORD-000003과 SIM-ORD-000006의 개별 처방 작성자는 한채린 MD입니다.",
+        "target_order_id": "SIM-ORD-000003"
+      }
+    ]
+  },
+  {
+    "scenario_id": "EDU-PRN-002",
+    "patient_id": "DEMO-P002",
+    "level": "반례",
+    "title": "PRN 0건 환자의 정상 조회 결과 인지",
+    "target_order_ids": ["SIM-ORD-000007", "SIM-ORD-000008"],
+    "learning_objective": "PRN 탭이 0건으로 표시될 때 오류나 투약 필요성 판단으로 오해하지 않고, 전체 약물 탭과 환자 맥락을 함께 확인한다.",
+    "scoring_rule_type": "explicit_fact_check_only",
+    "tasks": [
+      {
+        "id": "T2-1",
+        "prompt": "PRN 약물 탭으로 전환해 조회 건수가 0건임을 확인하고, 전체 약물 탭의 정규 처방 2건과 대조하세요.",
+        "evidence": "DEMO-P002(이서준)는 정규 처방 2건(SIM-ORD-000007, SIM-ORD-000008)만 등록된 시나리오이며, PRN 0건은 정상적인 조회 결과입니다.",
+        "target_order_id": "SIM-ORD-000007"
+      },
+      {
+        "id": "T2-2",
+        "prompt": "환자 정보 화면에서 알레르기·활력징후 항목의 표시 상태를 확인하세요.",
+        "evidence": "알레르기는 '미확인', 활력징후는 '측정 자료 미제공'으로 표시됩니다. 미확인 상태를 '알레르기 없음'이나 '정상'으로 해석하면 안 됩니다.",
+        "target_order_id": null
+      }
+    ]
+  },
+  {
+    "scenario_id": "EDU-PRN-003",
+    "patient_id": "DEMO-P003",
+    "level": "심화",
+    "title": "동일 성분 유효/중지 구분, 보류·적응증 누락 및 변경 버전 확인",
+    "target_order_ids": ["SIM-ORD-000009", "SIM-ORD-000010", "SIM-ORD-000011", "SIM-ORD-000012"],
+    "learning_objective": "같은 약물의 유효 처방과 중지 처방을 구별하고, 용량·적응증 누락 항목 및 보류 상태의 의미를 정확히 식별한다.",
+    "scoring_rule_type": "explicit_fact_check_only",
+    "tasks": [
+      {
+        "id": "T3-1",
+        "prompt": "검색창에 '살부타몰'을 입력해 2건(SIM-ORD-000009, SIM-ORD-000010)의 상태와 작성 시각을 비교하세요.",
+        "evidence": "SIM-ORD-000010(2026-10-09)은 '중지'된 이전 처방이고, SIM-ORD-000009(2026-10-10)가 '유효' 상태의 재처방입니다. 단, '유효'는 투약 가능 판정이 아닙니다.",
+        "target_order_id": "SIM-ORD-000009"
+      },
+      {
+        "id": "T3-2",
+        "prompt": "SIM-ORD-000011(로라제팜)과 SIM-ORD-000012(메토클로프라미드)에서 누락된 항목을 각각 확인하세요.",
+        "evidence": "SIM-ORD-000011은 보류 상태이며 1회 용량·경로·빈도가 미기재입니다. SIM-ORD-000012는 유효 상태이지만 적응증이 미기재로 남아 있습니다.",
+        "target_order_id": "SIM-ORD-000012"
+      },
+      {
+        "id": "T3-3",
+        "prompt": "처방 상세에서 '열람 확인'을 기록한 뒤, '처방 변경 이력'에서 지시를 변경하면 이전 열람 확인이 어떻게 구분되는지 확인하세요.",
+        "evidence": "처방 변경으로 버전이 올라가면 과거 버전(버전 0)의 열람 확인은 현재 버전 확인으로 대체되지 않으며, 열람 확인 자체도 투약 승인이 아닙니다.",
+        "target_order_id": "SIM-ORD-000009"
+      }
+    ]
+  },
+  {
+    "scenario_id": "EDU-PRN-004",
+    "patient_id": "DEMO-P004",
+    "level": "응용",
+    "title": "경구·외용·점안 제형 및 투여 경로 구분",
+    "target_order_ids": ["SIM-ORD-000015", "SIM-ORD-000016", "SIM-ORD-000017", "SIM-ORD-000018"],
+    "learning_objective": "한 환자에게 공존하는 경구(PO), 국소 도포, 점안 제형과 경로, 용량 미기재 항목을 정확히 구별한다.",
+    "scoring_rule_type": "explicit_fact_check_only",
+    "tasks": [
+      {
+        "id": "T4-1",
+        "prompt": "전체 약물 탭에서 DEMO-P004(박하린)의 4건 처방의 투여 경로(PO, 국소 도포, 점안)를 비교하세요.",
+        "evidence": "세티리진·아세트아미노펜은 PO, 히드로코르티손 외용제는 국소 도포(정규), 올로파타딘 점안제는 점안(PRN)으로 구분됩니다.",
+        "target_order_id": "SIM-ORD-000017"
+      },
+      {
+        "id": "T4-2",
+        "prompt": "SIM-ORD-000017(올로파타딘 점안제)의 1회 용량과 SIM-ORD-000018(아세트아미노펜)의 상태를 확인하세요.",
+        "evidence": "SIM-ORD-000017은 1회 용량이 '미기재 · 미검증'이며, SIM-ORD-000018은 '보류' 상태입니다.",
+        "target_order_id": "SIM-ORD-000018"
+      }
+    ]
+  }
+]
