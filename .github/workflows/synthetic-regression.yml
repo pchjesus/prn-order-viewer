@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   scope:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       tier: ${{ steps.scope.outputs.tier }}
     steps:
@@ -31,7 +31,7 @@ jobs:
   unit:
     needs: scope
     if: needs.scope.outputs.tier == 'full'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +42,7 @@ jobs:
   browser:
     needs: scope
     if: needs.scope.outputs.tier != 'docs'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
