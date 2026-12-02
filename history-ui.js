@@ -33,10 +33,14 @@
     const ctx=context();if(!ctx?.ready)return;
     const entries=window.PRNHistoryModel.patientHistory(window.PRNComposerHost.getHistory(),ctx.patientId);
     if(!entries.length){listing.appendChild(node("p","현재 탭에서 발생한 처방 변경 이력이 없습니다. 기존 가상 처방에는 과거 변경 이벤트가 입력돼 있지 않습니다.","history-none"));return;}
+    const timeline=node("div",undefined,"history-timeline");
     for(const e of entries){
       const item=node("article",undefined,"history-record");
-      item.appendChild(node("h4",window.PRNHistoryModel.ACTIONS[e.action]+" · "+e.order_id));
-      item.appendChild(node("p",e.actor_name+" · "+e.occurred_at+" · "+e.reason));
+      const head=node("div",undefined,"history-record-head");
+      head.appendChild(node("h4",window.PRNHistoryModel.ACTIONS[e.action]+" · "+e.order_id));
+      head.appendChild(node("span","버전 "+(e.order_revision??0),"history-version-badge"));
+      item.appendChild(head);
+      item.appendChild(node("p",e.actor_name+" · "+e.occurred_at+" · "+e.reason,"history-meta"));
       const before=e.before||{},after=e.after||{};
       const parts=[];
       for(const key of ["order_status","dose_instruction","route_instruction","frequency_instruction","indication","administration_condition"]){
@@ -47,8 +51,9 @@
       }
       if(e.action==="add")parts.unshift("신규 처방 등록(시뮬레이션)");
       for(const line of parts)item.appendChild(node("p",line,"history-diff"));
-      listing.appendChild(item);
+      timeline.appendChild(item);
     }
+    listing.appendChild(timeline);
   }
   function configureAction(){
     const revise=action.value==="revise";
@@ -100,6 +105,16 @@
     $("historyDose").value=o?.dose_instruction||"";
     $("historyRoute").value=o?.route_instruction||"";
     $("historyFrequency").value=o?.frequency_instruction||"";
+  });
+  document.addEventListener("prn-open-history",ev=>{
+    const orderId=ev.detail?.orderId;
+    document.querySelector('[data-nav="history"]')?.click();
+    refreshSelect();
+    if(orderId&&[...selector.options].some(o=>o.value===orderId)){
+      selector.value=orderId;
+      configureAction();
+      reason.focus();
+    }
   });
   document.addEventListener("prn-data-ready",()=>{refreshSelect();configureAction();viewHistory();});
   document.addEventListener("prn-orders-changed",()=>{refreshSelect();configureAction();viewHistory();});
